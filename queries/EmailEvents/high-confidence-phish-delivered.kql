@@ -1,0 +1,19 @@
+// Threat: Detects high confidence phishing messages that were delivered or allowed, which may require mailbox cleanup and user follow-up.
+// MITRE ATT&CK: T1566 - Phishing
+// Tuning notes: Tune delivery actions and threat labels for your tenant. Suppress known simulation campaigns by sender, subject token, or campaign ID.
+
+let lookback = 7d;
+EmailEvents
+| where Timestamp >= ago(lookback)
+| where DeliveryAction in~ ("Delivered", "Allowed", "Junked")
+| where ThreatTypes has_any ("Phish", "High Confidence Phish") or DetectionMethods has "Phish"
+| summarize
+    RecipientCount = dcount(RecipientEmailAddress),
+    MessageCount = count(),
+    Recipients = make_set(RecipientEmailAddress, 50),
+    Subjects = make_set(Subject, 20),
+    FirstSeen = min(Timestamp),
+    LastSeen = max(Timestamp)
+  by SenderFromAddress, SenderMailFromDomain, SenderIPv4
+| order by RecipientCount desc, MessageCount desc
+

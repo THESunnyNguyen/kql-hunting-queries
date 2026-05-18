@@ -1,0 +1,12 @@
+// Threat: Detects <behavior and why it matters>.
+// MITRE ATT&CK: T####.### - <Technique Name>
+// Tuning notes: <Likely false positives, allowlists, threshold guidance, and environment-specific assumptions>.
+
+let lookback = 1d;
+<PrimaryTable>
+| where <TimeColumn> >= ago(lookback)
+| where <suspicious condition>
+| summarize EventCount = count() by <entity>, bin(<TimeColumn>, 1h)
+| where EventCount >= <threshold>
+| project <triage columns>
+

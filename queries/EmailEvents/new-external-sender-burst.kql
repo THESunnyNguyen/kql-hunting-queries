@@ -1,0 +1,27 @@
+// Threat: Detects a previously unseen external sender delivering a burst of messages, which can indicate phishing, impersonation, or spam staging.
+// MITRE ATT&CK: T1566.002 - Spearphishing Link
+// Tuning notes: Add owned domains, trusted SaaS senders, and sanctioned bulk mailers to allowlists. Raise thresholds for large tenants.
+
+let baseline = 14d;
+let recent = 1d;
+let minimumRecipients = 10;
+let ownedDomains = dynamic(["contoso.com"]);
+let historicalSenders =
+  EmailEvents
+  | where Timestamp between (ago(baseline) .. ago(recent))
+  | summarize by SenderFromAddress;
+EmailEvents
+| where Timestamp >= ago(recent)
+| where SenderFromAddress !in (historicalSenders)
+| where SenderMailFromDomain !in~ (ownedDomains)
+| summarize
+    RecipientCount = dcount(RecipientEmailAddress),
+    MessageCount = count(),
+    Subjects = make_set(Subject, 20),
+    Recipients = make_set(RecipientEmailAddress, 50),
+    FirstSeen = min(Timestamp),
+    LastSeen = max(Timestamp)
+  by SenderFromAddress, SenderMailFromDomain, SenderIPv4
+| where RecipientCount >= minimumRecipients
+| order by RecipientCount desc, MessageCount desc
+

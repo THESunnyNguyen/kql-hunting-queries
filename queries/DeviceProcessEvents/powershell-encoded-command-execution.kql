@@ -1,0 +1,13 @@
+// Threat: Detects PowerShell executions using encoded commands or base64 decoding patterns commonly used for obfuscation.
+// MITRE ATT&CK: T1059.001 - PowerShell
+// Tuning notes: Allowlist known management tools and signed administrative scripts. Review parent process, device role, and command frequency before suppression.
+
+let lookback = 7d;
+let encodedIndicators = dynamic(["-enc", "-encodedcommand", "FromBase64String", "ToBase64String"]);
+DeviceProcessEvents
+| where Timestamp >= ago(lookback)
+| where FileName in~ ("powershell.exe", "pwsh.exe")
+| where ProcessCommandLine has_any (encodedIndicators)
+| project Timestamp, DeviceName, AccountDomain, AccountName, FileName, ProcessCommandLine, InitiatingProcessFileName, InitiatingProcessCommandLine, SHA256
+| order by Timestamp desc
+

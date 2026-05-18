@@ -1,0 +1,20 @@
+// Threat: Detects living-off-the-land binaries used to download, proxy, or execute remote content.
+// MITRE ATT&CK: T1218 - System Binary Proxy Execution
+// Tuning notes: Exclude approved software deployment tooling and patch management hosts. Tune on parent process, URL reputation, and destination domain.
+
+let lookback = 7d;
+let lolbins = dynamic(["certutil.exe", "bitsadmin.exe", "mshta.exe", "regsvr32.exe", "rundll32.exe"]);
+let remoteIndicators = dynamic(["http://", "https://", "ftp://", "urlcache", "/transfer", "scrobj.dll", ".sct"]);
+DeviceProcessEvents
+| where Timestamp >= ago(lookback)
+| where FileName in~ (lolbins)
+| where ProcessCommandLine has_any (remoteIndicators)
+| summarize
+    ExecutionCount = count(),
+    Commands = make_set(ProcessCommandLine, 20),
+    ParentProcesses = make_set(InitiatingProcessFileName, 20),
+    FirstSeen = min(Timestamp),
+    LastSeen = max(Timestamp)
+  by DeviceName, AccountDomain, AccountName, FileName, SHA256
+| order by ExecutionCount desc, LastSeen desc
+

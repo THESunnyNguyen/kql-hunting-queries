@@ -1,0 +1,16 @@
+// Threat: Detects mailbox forwarding or inbox rule changes that may be used to collect email after account compromise.
+// MITRE ATT&CK: T1114.003 - Email Forwarding Rule
+// Tuning notes: Exclude known helpdesk migrations and approved mailbox delegation workflows. Investigate external forwarding targets first.
+
+let lookback = 14d;
+let forwardingTerms = dynamic(["ForwardTo", "ForwardAsAttachmentTo", "RedirectTo", "DeliverToMailboxAndForward", "ForwardingSmtpAddress"]);
+AuditLogs
+| where TimeGenerated >= ago(lookback)
+| where OperationName has_any ("New-InboxRule", "Set-InboxRule", "Set-Mailbox", "UpdateInboxRules")
+| extend InitiatedByUser = tostring(InitiatedBy.user.userPrincipalName)
+| extend InitiatedByApp = tostring(InitiatedBy.app.displayName)
+| extend TargetText = tostring(TargetResources)
+| where TargetText has_any (forwardingTerms)
+| project TimeGenerated, OperationName, Result, InitiatedByUser, InitiatedByApp, TargetText, CorrelationId
+| order by TimeGenerated desc
+

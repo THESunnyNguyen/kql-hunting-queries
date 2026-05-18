@@ -1,0 +1,19 @@
+name: Validate KQL query metadata
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+
+jobs:
+  validate:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Validate query headers
+        shell: pwsh
+        run: .\scripts\validate-queries.ps1
+

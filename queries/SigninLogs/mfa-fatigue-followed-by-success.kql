@@ -1,0 +1,22 @@
+// Threat: Detects repeated failed sign-in or MFA attempts followed by a successful sign-in, which can indicate MFA fatigue or push bombing.
+// MITRE ATT&CK: T1621 - Multi-Factor Authentication Request Generation
+// Tuning notes: Tune failure thresholds for high-friction users, password resets, new device enrollment, and known conditional access testing.
+
+let lookback = 1d;
+let window = 30m;
+let minimumFailures = 5;
+SigninLogs
+| where TimeGenerated >= ago(lookback)
+| summarize
+    FailedAttempts = countif(ResultType != 0),
+    SuccessfulAttempts = countif(ResultType == 0),
+    FailureReasons = make_set(ResultDescription, 10),
+    Apps = make_set(AppDisplayName, 10),
+    IPAddresses = make_set(IPAddress, 20),
+    UserAgents = make_set(UserAgent, 10),
+    FirstSeen = min(TimeGenerated),
+    LastSeen = max(TimeGenerated)
+  by UserPrincipalName, bin(TimeGenerated, window)
+| where FailedAttempts >= minimumFailures and SuccessfulAttempts >= 1
+| project FirstSeen, LastSeen, UserPrincipalName, FailedAttempts, SuccessfulAttempts, IPAddresses, Apps, FailureReasons, UserAgents
+

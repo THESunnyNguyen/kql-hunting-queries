@@ -1,0 +1,18 @@
+// Threat: Detects privileged role assignments outside expected business hours, which can indicate account takeover or unauthorized privilege escalation.
+// MITRE ATT&CK: T1098 - Account Manipulation
+// Tuning notes: Adjust business hours, weekend rules, and approved change windows. Allowlist break-glass drills only when ticketed and time bounded.
+
+let lookback = 14d;
+let businessHourStart = 7;
+let businessHourEnd = 18;
+AuditLogs
+| where TimeGenerated >= ago(lookback)
+| where OperationName has_any ("Add member to role", "Add eligible member to role", "Add scoped member to role")
+| extend HourOfDay = datetime_part("hour", TimeGenerated)
+| extend DayName = format_datetime(TimeGenerated, "dddd")
+| where HourOfDay < businessHourStart or HourOfDay >= businessHourEnd or DayName in ("Saturday", "Sunday")
+| extend InitiatedByUser = tostring(InitiatedBy.user.userPrincipalName)
+| extend InitiatedByApp = tostring(InitiatedBy.app.displayName)
+| project TimeGenerated, OperationName, Result, InitiatedByUser, InitiatedByApp, TargetResources, HourOfDay, DayName, CorrelationId
+| order by TimeGenerated desc
+

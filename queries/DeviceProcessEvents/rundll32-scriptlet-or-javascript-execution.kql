@@ -1,0 +1,13 @@
+// Threat: Detects rundll32 launching scriptlet, JavaScript, or MSHTML patterns associated with proxy execution and payload staging.
+// MITRE ATT&CK: T1218.011 - Rundll32
+// Tuning notes: Some legacy applications use rundll32 frequently. Prioritize command lines with remote URLs, script engines, or unusual parent processes.
+
+let lookback = 7d;
+let suspiciousTerms = dynamic(["javascript:", "vbscript:", "mshtml", "RunHTMLApplication", ".sct", "http://", "https://"]);
+DeviceProcessEvents
+| where Timestamp >= ago(lookback)
+| where FileName =~ "rundll32.exe"
+| where ProcessCommandLine has_any (suspiciousTerms)
+| project Timestamp, DeviceName, AccountDomain, AccountName, ProcessCommandLine, InitiatingProcessFileName, InitiatingProcessCommandLine, SHA256
+| order by Timestamp desc
+
